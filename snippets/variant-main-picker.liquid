@@ -55,24 +55,39 @@
 
         {%- if variant_style == 'swatch' or block_settings.variant_style == 'buttons' -%}
           {%- assign fieldset_index = forloop.index0 -%}
+          {%- liquid
+            # Check if this is a Color option and should use image grid display
+            assign option_name_lower = product_option.name | downcase
+            assign is_color_option = false
+            if option_name_lower == 'color' or option_name_lower == 'colour'
+              assign is_color_option = true
+            endif
+          -%}
           <fieldset
-            class="variant-option variant-option--buttons{% if variant_style == 'swatch' %} variant-option--swatches{% else %} variant-option--{{ settings.variant_button_width }}{% endif %}"
+            class="variant-option variant-option--buttons{% if variant_style == 'swatch' %} variant-option--swatches{% elsif is_color_option %} variant-option--color-images{% else %} variant-option--{{ settings.variant_button_width }}{% endif %}"
             data-fieldset-index="{{ fieldset_index }}"
             ref="fieldsets[]"
             {{ option_id_attribute }}
           >
-            <legend>
-              {{ product_option.name | escape -}}
-              {%- if variant_style == 'swatch' -%}
-                <span class="variant-option__swatch-value">{{ product_option.selected_value }}</span>
-              {%- endif %}
-            </legend>
+            {%- if is_color_option -%}
+              <legend class="variant-option__color-legend">
+                <span class="variant-option__color-label">{{ product_option.name | escape }}</span>
+                <span class="variant-option__color-value">{{ product_option.selected_value | escape }}</span>
+              </legend>
+            {%- else -%}
+              <legend>
+                {{ product_option.name | escape -}}
+                {%- if variant_style == 'swatch' -%}
+                  <span class="variant-option__swatch-value">{{ product_option.selected_value }}</span>
+                {%- endif %}
+              </legend>
+            {%- endif -%}
             {%- for product_option_value in product_option.values -%}
               {% if product_option_value.size > longest_value and option_id_attribute %}
                 {% assign longest_value = product_option_value.size %}
               {% endif %}
               <label
-                class="variant-option__button-label{% if variant_style == 'swatch' %} variant-option__button-label--has-swatch{% endif %}"
+                class="variant-option__button-label{% if variant_style == 'swatch' %} variant-option__button-label--has-swatch{% elsif is_color_option %} variant-option__button-label--color-image{% endif %}"
               >
                 <input
                   type="radio"
@@ -99,7 +114,63 @@
                     data-current-checked="false"
                   {% endif %}
                 >
-                {% if variant_style == 'swatch' %}
+                {% if is_color_option %}
+                  {% liquid
+                    assign featured_media = product_option_value.variant.featured_media
+
+                    # If the variant has no featured media, try to find the first available variant with this color that has media
+                    if featured_media == blank
+                      for variant in product_resource.variants
+                        if variant.available and variant[product_option.name] == product_option_value.name and variant.featured_media
+                          assign featured_media = variant.featured_media
+                          break
+                        endif
+                      endfor
+                    endif
+
+                    # If still no featured media, and we have a combined listing product, then fall back to
+                    # using the featured media of the child product that is linked to this option value.
+                    if featured_media == blank and product_option_value.product_url
+                      assign featured_media = product_option_value.variant.product.featured_media
+                    endif
+
+                    # Check if variant has "new" tag or metafield
+                    assign is_new = false
+                    if product_option_value.variant.product.tags contains 'new' or product_option_value.variant.product.tags contains 'New'
+                      assign is_new = true
+                    endif
+                    if product_option_value.variant.metafields.custom.is_new == true
+                      assign is_new = true
+                    endif
+                    # Also check if any variant with this color has "new" tag
+                    if is_new == false
+                      for variant in product_resource.variants
+                        if variant[product_option.name] == product_option_value.name
+                          if variant.product.tags contains 'new' or variant.product.tags contains 'New'
+                            assign is_new = true
+                            break
+                          endif
+                        endif
+                      endfor
+                    endif
+                  %}
+                  <div class="variant-option__color-image-wrapper">
+                    {% if featured_media %}
+                      {{
+                        featured_media
+                        | image_url: width: 400
+                        | image_tag: loading: 'lazy', class: 'variant-option__color-image', alt: product_option_value.name
+                      }}
+                    {% else %}
+                      <div class="variant-option__color-image-placeholder">
+                        {{ product_option_value.name | escape }}
+                      </div>
+                    {% endif %}
+                    {% if is_new %}
+                      <span class="variant-option__new-badge">New</span>
+                    {% endif %}
+                  </div>
+                {% elsif variant_style == 'swatch' %}
                   {% liquid
                     assign featured_media = product_option_value.variant.featured_media
 
@@ -249,12 +320,20 @@
     gap: var(--gap-sm);
     margin: 0;
     padding: 0;
+    padding-inline-start: 20px; /* Match color option padding */
     border: none;
+  }
+
+  @media screen and (max-width: 749px) {
+    .variant-option--buttons {
+      padding-inline-start: 10px; /* Match color option padding on mobile */
+    }
   }
 
   .variant-option--buttons legend {
     padding: 0;
     margin-block-end: var(--margin-xs);
+    padding-inline-start: 0; /* Reset padding for legend to align with content */
   }
 
   .variant-option__swatch-value {
@@ -663,5 +742,115 @@
   .variant-picker--right .variant-option {
     text-align: right;
     justify-content: right;
+  }
+
+  /* Make swatches rectangular (wider than tall) in variant picker */
+  .variant-picker .swatch {
+    --swatch-aspect-ratio: 1.5;
+    width: calc(var(--swatch-height) * var(--swatch-aspect-ratio));
+    border-radius: 4px;
+  }
+
+  /* Color option with images display (Figure 1 style) */
+  .variant-option--color-images {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-md);
+    margin: 0;
+    padding: 0;
+    padding-inline-start: 20px; /* 80px * 0.25 = 20px, proportional to image width */
+    border: none;
+  }
+
+  .variant-option__color-legend {
+    display: flex;
+    align-items: baseline;
+    gap: var(--padding-xs);
+    margin-block-end: var(--margin-sm);
+    padding: 0;
+    width: 100%;
+  }
+
+  .variant-option__color-label {
+    font-weight: 700;
+  }
+
+  .variant-option__color-value {
+    font-weight: 400;
+  }
+
+  .variant-option__button-label--color-image {
+    position: relative;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+    overflow: visible;
+    min-height: auto;
+    flex: 0 0 auto;
+  }
+
+  .variant-option__button-label--color-image:hover {
+    border-color: rgb(var(--color-foreground-rgb) / 0.15);
+  }
+
+  .variant-option__button-label--color-image:has(:checked) {
+    border-color: rgb(60, 60, 60);
+  }
+
+  .variant-option__color-image-wrapper {
+    position: relative;
+    width: 80px;
+    height: 100px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: rgb(var(--color-background-rgb) / 0.5);
+  }
+
+  .variant-option__color-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .variant-option__color-image-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgb(var(--color-background-rgb) / 0.1);
+    color: rgb(var(--color-foreground-rgb) / var(--opacity-70));
+    font-size: var(--font-size--sm);
+  }
+
+  .variant-option__new-badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    background: #000;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 20px;
+    transform: translate(25%, -25%) rotate(45deg);
+    transform-origin: center;
+    z-index: 2;
+    white-space: nowrap;
+    letter-spacing: 0.5px;
+    line-height: 1;
+  }
+
+  @media screen and (max-width: 749px) {
+    .variant-option--color-images {
+      padding-inline-start: 10px; /* 40px * 0.25 = 10px, proportional to image width */
+    }
+
+    .variant-option__color-image-wrapper {
+      width: 40px;
+      height: 50px;
+    }
   }
 {% endstylesheet %}

@@ -133,19 +133,25 @@ class ProductTitle extends Component {
    * Add collapse button
    */
   #addCollapseButton() {
-    const button = this.querySelector('.product-title-expand-btn');
-    if (button) {
-      button.setAttribute('aria-label', 'Collapse title');
-      button.innerHTML = `
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M4 10L8 6L12 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      `;
-      button.onclick = () => {
-        this.isExpanded = false;
-        this.#calculateTruncation();
-      };
+    // Remove existing button if any
+    const existingButton = this.querySelector('.product-title-expand-btn');
+    if (existingButton) {
+      existingButton.remove();
     }
+
+    const button = document.createElement('button');
+    button.className = 'product-title-expand-btn';
+    button.setAttribute('aria-label', 'Collapse title');
+    button.innerHTML = `
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 10L8 6L12 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    `;
+    button.addEventListener('click', () => {
+      this.isExpanded = false;
+      this.#calculateTruncation();
+    });
+    this.appendChild(button);
   }
 
   /**

@@ -278,6 +278,13 @@
   .product-form-buttons {
     display: flex;
     flex-wrap: wrap;
+    padding-inline-start: 20px; /* Match variant option padding */
+  }
+
+  @media screen and (max-width: 749px) {
+    .product-form-buttons {
+      padding-inline-start: 10px; /* Match variant option padding on mobile */
+    }
   }
 
   .product-form-buttons:not(:has(.quantity-rules)) {
