@@ -279,11 +279,13 @@
     display: flex;
     flex-wrap: wrap;
     padding-inline-start: 20px; /* Match variant option padding */
+    padding-inline-end: var(--padding-lg); /* Add right padding */
   }
 
   @media screen and (max-width: 749px) {
     .product-form-buttons {
       padding-inline-start: 10px; /* Match variant option padding on mobile */
+      padding-inline-end: var(--padding-md); /* Add right padding on mobile */
     }
   }
 

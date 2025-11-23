@@ -38,6 +38,19 @@
     }
   }
 
+  /* Add padding for text blocks (title and price) in product details */
+  .product-details .text-block {
+    padding-inline-start: var(--padding-lg);
+    padding-inline-end: var(--padding-lg);
+  }
+
+  @media screen and (max-width: 749px) {
+    .product-details .text-block {
+      padding-inline-start: var(--padding-md);
+      padding-inline-end: var(--padding-md);
+    }
+  }
+
   .view-product-title {
     display: none;
   }
