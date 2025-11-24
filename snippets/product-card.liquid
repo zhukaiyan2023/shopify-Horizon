@@ -118,7 +118,18 @@
     ref="productCardLink"
   >
     <span class="visually-hidden">
-      {{ product.title }}
+      {% liquid
+        # 优先使用短标题元字段，如果不存在则使用原始标题
+        assign display_title = product.metafields.custom.short_title
+        if display_title == blank
+          assign display_title = product.title
+        endif
+        # 如果标题长度超过60个字符，直接截断
+        if display_title.size > 60
+          assign display_title = display_title | truncate: 60
+        endif
+      %}
+      {{ display_title }}
     </span>
   </a>
   <div
